@@ -225,7 +225,10 @@ function setAuthenticated(ready){
  if(!ready){$("#nav").replaceChildren();$("#view").replaceChildren()}
 }
 function stats(f){
- const s=D.shifts.filter(x=>x.f===f&&["used","good","bad"].every(key=>Number.isSafeInteger(x[key]))),r=D.returns.filter(x=>x.f===f),d=D.dispatch.filter(x=>x.f===f);
+ const s=D.shifts.filter(x=>x.f===f&&["good","bad"].every(key=>Number.isSafeInteger(x[key])&&x[key]>=0)),
+  r=D.returns.filter(x=>x.f===f),
+  d=D.dispatch.filter(x=>x.f===f);
+ const used=sum(s.filter(x=>Number.isSafeInteger(x.used)&&x.used>=0),"used");
  const good=sum(s,"good");
  const today=new Date(),month=now().slice(0,7),year=month.slice(0,4);
  const lastMonthDate=new Date(today.getFullYear(),today.getMonth()-1,1);
@@ -243,7 +246,8 @@ function stats(f){
  const acceptedThisMonth=acceptedForPeriod(month);
  const acceptedLastMonth=acceptedForPeriod(lastMonth);
  const acceptedThisYear=acceptedForPeriod(year);
- return{sent:sum(d,"qty"),used:sum(s,"used"),bad:sum(s,"bad"),good,returned:sum(r,"qty"),pile:good-sum(r,"qty"),
+ const returned=sum(r,"qty");
+ return{sent:sum(d,"qty"),used,bad:sum(s,"bad"),good,returned,pile:Math.max(0,good-returned),
   returnMonth:sentThisMonth?returnedThisMonth/sentThisMonth*100:null,
   returnedThisMonth,
   returnLastMonth:sentLastMonth?returnedLastMonth/sentLastMonth*100:null,

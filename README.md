@@ -89,9 +89,9 @@ Sorting Team password. Sorting Team accounts access only the shift log, where
 members enter their name and Good/Bad counts. They cannot view Total. The
 sorter name is a dropdown at OTA (Kingsley, Ayo), PHC (Jollof, Chicken,
 Onion), and Kaduna (Innocent, Anthony). Both teams' entries are paired by
-factory, date, line, and shift. The shift is included in dashboard totals only
-after all three carton values are present. Total is entered independently and
-does not need to equal Good + Bad.
+factory, date, line, and shift. Good and Bad counts are included in dashboard
+totals as soon as the Sorting Team enters them. Total is entered independently
+and does not need to be present or equal Good + Bad.
 Where edit actions are available, a delete action is also available. Deleting
 a shift removes the whole paired record, including both teams' values.
 
