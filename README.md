@@ -94,9 +94,8 @@ totals as soon as the Sorting Team enters them. Total is entered independently
 and does not need to be present or equal Good + Bad.
 Kaduna retains its separate Sorting Team login. Its Shift log includes
 Good/Bad counts, Used cartons, and the sorter name, with Used shown as a table
-column. Kaduna warehouse retains
-the separate `Noodle shift log` tab for shift totals. OTA and PHC sorting
-teams keep their existing separate logins.
+column. Kaduna warehouse does not show the separate `Noodle shift log` tab.
+OTA and PHC sorting teams keep their existing separate logins.
 Where edit actions are available, a delete action is also available. Deleting
 a shift removes the whole paired record, including both teams' values.
 
