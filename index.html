@@ -396,7 +396,7 @@ function rows(kind,readOnly=false){
  const isOtaSimpleReturn=kind==="returns"&&user.role!=="seasoning"&&user.factory==="OTA";
  const isSeasoningOtaReceipts=kind==="receipts"&&user.role==="seasoning"&&selectedFactory==="OTA";
  const otaReceiptColumns=[["acceptedAt","Accepted date"],["dt","Sorting completed"],["f","Factory"],["qty","Sent"],["acc","Accepted"],["rej","Rejected"]];
- const c=isSeasoningMonthlyDispatch?[["dt","Month"],["f","Factory"],["qty","Cartons sent"]]:isOtaSimpleTransport?[["dt","Date & time"],["qty","Cartons sent"]]:isOtaSimpleReturn?[["dt","Date & time"],["qty","Cartons returned"]]:isSeasoningOtaReceipts?otaReceiptColumns:kind==="shifts"&&user.role==="sorting"?[["date","Date"],["line","Line"],["sh","Shift"],["f","Factory"],["sorter","Sorter"],["good","Good"],["bad","Bad"]]:COLS[kind];
+ const c=isSeasoningMonthlyDispatch?[["dt","Month"],["f","Factory"],["qty","Cartons sent"]]:isOtaSimpleTransport?[["dt","Date & time"],["qty","Cartons sent"]]:isOtaSimpleReturn?[["dt","Date & time"],["qty","Cartons returned"]]:isSeasoningOtaReceipts?otaReceiptColumns:kind==="shifts"&&user.role==="sorting"?[["date","Date"],["line","Line"],["sh","Shift"],["f","Factory"],["sorter","Sorter"],...(user.factory==="KADUNA"?[["used","Used"]]:[]),["good","Good"],["bad","Bad"]]:COLS[kind];
  const canManage=!readOnly&&(user.role==="seasoning"||(user.role==="noodle"&&["shifts","returns"].includes(kind))||(user.role==="sorting"&&kind==="shifts"));
  const actionHeader=canManage?"<th>Actions</th>":"";
  const rowHTML=a.map(r=>{
