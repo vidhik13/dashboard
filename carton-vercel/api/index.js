@@ -62,7 +62,7 @@ function readToken(req) {
       return { username: user.username, role: user.role };
     if (user.role === "noodle" && FACTORIES.includes(user.factory))
       return { username: user.username, role: user.role, factory: user.factory };
-    if (user.role === "sorting" && FACTORIES.includes(user.factory))
+    if (user.role === "sorting" && FACTORIES.includes(user.factory) && user.factory !== "KADUNA")
       return { username: user.username, role: user.role, factory: user.factory };
     return null;
   } catch {
@@ -159,7 +159,11 @@ async function buildShiftRecord(user, input, existing = null) {
     && record.line === identity.line
     && String(record.sh) === String(identity.sh),
   );
+  const unifiedKadunaSorting = user.role === "noodle"
+    && factory === "KADUNA"
+    && ["good", "bad", "sorter"].every(field => Object.prototype.hasOwnProperty.call(input, field));
   if (user.role === "noodle"
+    && !unifiedKadunaSorting
     && (!matchingRecord || !hasNonNegativeIntegers(matchingRecord, ["good", "bad"])))
     throw new InputError("Sorting Team must enter Good and Bad cartons before a total is added");
   const record = {
@@ -169,7 +173,7 @@ async function buildShiftRecord(user, input, existing = null) {
       || `${factory}-${identity.date}-L${identity.line}-S${identity.sh}`,
   };
 
-  if (user.role === "sorting") {
+  if (user.role === "sorting" || unifiedKadunaSorting) {
     record.good = input.good;
     record.bad = input.bad;
     record.sorter = typeof input.sorter === "string" ? input.sorter.trim() : "";
@@ -188,7 +192,7 @@ async function buildShiftRecord(user, input, existing = null) {
   }
 
   validateShiftIdentity(record);
-  const requiredValues = user.role === "sorting"
+  const requiredValues = user.role === "sorting" || unifiedKadunaSorting
     ? ["good", "bad"]
     : user.role === "noodle" ? ["used"] : ["used", "good", "bad"];
   if (!hasNonNegativeIntegers(record, requiredValues)) {
@@ -304,6 +308,8 @@ export default async function handler(req, res) {
       return res.status(400).send("Select a valid plant.");
     if (!["warehouse", "sorting"].includes(team) || (plant === "SEASONING" && team !== "warehouse"))
       return res.status(400).send("Select a valid team for this plant.");
+    if (plant === "KADUNA" && team === "sorting")
+      return res.status(400).send("Kaduna uses one warehouse login, including the Sorters tab.");
     const passwordVariable = team === "sorting"
       ? `AUTH_PASSWORD_SORTING_${plant}`
       : plant === "SEASONING" ? "AUTH_PASSWORD_SEASONING" : `AUTH_PASSWORD_${plant}`;

@@ -156,10 +156,10 @@ const normalizeFactoryName=factory=>{
 };
 $("#plant").onchange=()=>{
  const selectedPlant=$("#plant").value;
- $("#teamField").hidden=!selectedPlant||selectedPlant==="SEASONING";
+ $("#teamField").hidden=!selectedPlant||selectedPlant==="SEASONING"||selectedPlant==="KADUNA";
  $("#passwordField").hidden=!selectedPlant;
  const sortingOption=$("#team").querySelector('option[value="sorting"]');
- sortingOption.disabled=selectedPlant==="SEASONING";
+ sortingOption.disabled=selectedPlant==="SEASONING"||selectedPlant==="KADUNA";
  if(sortingOption.disabled&&$("#team").value==="sorting")$("#team").value="warehouse";
 };
 $("#plant").onchange();
@@ -309,7 +309,8 @@ function formHTML(kind){
  }
  if(kind==="shifts"){
   const existingShift=editing?.kind==="shifts"?D.shifts.find(record=>record.id===editing.id):null;
-  if(user.role==="noodle"&&!existingShift){
+  const isKadunaSortersTab=user.role==="noodle"&&user.factory==="KADUNA"&&tab==="Sorters";
+  if(user.role==="noodle"&&!isKadunaSortersTab&&!existingShift){
    const waiting=D.shifts.filter(record=>
     record.f===user.factory
     &&FACTORY_SHIFT_OPTIONS[user.factory].includes(Number(record.sh))
@@ -334,7 +335,8 @@ function formHTML(kind){
    const choices=current&&!options.includes(current)?[current,...options]:options;
    return `<label>Sorting team member<select id="f_sorter" required><option value="">Select name</option>${choices.map(name=>`<option value="${escapeHTML(name)}"${name===current?" selected":""}>${escapeHTML(name)}</option>`).join("")}</select></label>`;
   };
-  const contribution=user.role==="sorting"
+  const sortingContribution=user.role==="sorting"||isKadunaSortersTab;
+  const contribution=sortingContribution
    ?wholeNumberField("f_good","Good cartons")+wholeNumberField("f_bad","Bad cartons")+sorterField()
    :wholeNumberField("f_used","Total cartons consumed");
   return identity+contribution+`<button class="go">Save shift</button>`;
@@ -366,6 +368,9 @@ function rec(kind){
   return{f:val("f_f"),truck:val("f_truck").toUpperCase(),wb:val("f_wb"),qty:+val("f_qty"),dt:val("f_dt"),eta:val("f_eta")};
  }
  if(kind==="shifts"){
+  const isKadunaSortersTab=user.role==="noodle"&&user.factory==="KADUNA"&&tab==="Sorters";
+  if(isKadunaSortersTab)
+   return{f:user.factory,date:val("f_date"),line:+val("f_line"),sh:val("f_sh"),good:+val("f_good"),bad:+val("f_bad"),sorter:val("f_sorter")};
   if(user.role==="sorting")return{f:val("f_f"),date:val("f_date"),line:+val("f_line"),sh:val("f_sh"),good:+val("f_good"),bad:+val("f_bad"),sorter:val("f_sorter")};
   const shift=editing?.kind==="shifts"?D.shifts.find(record=>record.id===editing.id):D.shifts.find(record=>record.id===val("f_shift_record"));
   return{f:user.factory,date:shift?.date,line:shift?.line,sh:shift?.sh,used:+val("f_used")};
@@ -527,10 +532,10 @@ function render(){
   ?["Shift log"]
   :user.role==="seasoning"
   ?["Dashboard","Seasoning dispatch","Return trucks tracking","Sorting at seasoning","Savings YTD"]
-  :["Dashboard","Seasoning dispatch","Noodle shift log",user.factory==="OTA"?"Return carton tracking":"Return truck","Sorting at seasoning"];
+  :["Dashboard","Seasoning dispatch","Noodle shift log",...(user.factory==="KADUNA"?["Sorters"] :[]),user.factory==="OTA"?"Return carton tracking":"Return truck","Sorting at seasoning"];
  if(!tabs.includes(tab))tab=tabs[0];
  $("#nav").innerHTML=tabs.map(t=>`<button class="${t===tab?"on":""}" data-t="${t}">${t}</button>`).join("")+`<button id="logout">Log out</button>`;
- const kind={"Seasoning dispatch":"dispatch","Shift log":"shifts","Noodle shift log":"shifts","Return truck":"returns","Return carton tracking":"returns","Return trucks tracking":"returns","Sorting at seasoning":"receipts"}[tab];
+ const kind={"Seasoning dispatch":"dispatch","Shift log":"shifts","Noodle shift log":"shifts","Sorters":"shifts","Return truck":"returns","Return carton tracking":"returns","Return trucks tracking":"returns","Sorting at seasoning":"receipts"}[tab];
  let h="";
  if(tab==="Savings YTD"){
   h=renderSavingsYtd();
@@ -599,7 +604,8 @@ function render(){
  if(editing&&editing.kind===kind){
   const record=D[kind].find(item=>item.id===editing.id);
   const isOtaRecord=record?.f==="OTA";
-  const fields={dispatch:user.role==="seasoning"?{f:"f_f",dt:"f_month",qty:"f_qty"}:isOtaRecord?{dt:"f_dt",qty:"f_qty"}:{f:"f_f",truck:"f_truck",wb:"f_wb",qty:"f_qty",dt:"f_dt",eta:"f_eta"},shifts:user.role==="sorting"?{f:"f_f",date:"f_date",line:"f_line",sh:"f_sh",good:"f_good",bad:"f_bad",sorter:"f_sorter"}:{f:"f_f",date:"f_date",line:"f_line",sh:"f_sh",used:"f_used"},returns:isOtaRecord?{f:"f_f",qty:"f_qty",dt:"f_dt"}:{f:"f_f",truck:"f_truck",driver:"f_driver",ph:"f_ph",wb:"f_wb",qty:"f_qty",dt:"f_dt",eta:"f_eta"},receipts:{rid:"f_rid",acceptedAt:"f_acceptedAt",acc:"f_acc",rej:"f_rej",dt:"f_dt"}}[kind];
+  const isKadunaSortersTab=user.role==="noodle"&&user.factory==="KADUNA"&&tab==="Sorters";
+  const fields={dispatch:user.role==="seasoning"?{f:"f_f",dt:"f_month",qty:"f_qty"}:isOtaRecord?{dt:"f_dt",qty:"f_qty"}:{f:"f_f",truck:"f_truck",wb:"f_wb",qty:"f_qty",dt:"f_dt",eta:"f_eta"},shifts:user.role==="sorting"||isKadunaSortersTab?{f:"f_f",date:"f_date",line:"f_line",sh:"f_sh",good:"f_good",bad:"f_bad",sorter:"f_sorter"}:{f:"f_f",date:"f_date",line:"f_line",sh:"f_sh",used:"f_used"},returns:isOtaRecord?{f:"f_f",qty:"f_qty",dt:"f_dt"}:{f:"f_f",truck:"f_truck",driver:"f_driver",ph:"f_ph",wb:"f_wb",qty:"f_qty",dt:"f_dt",eta:"f_eta"},receipts:{rid:"f_rid",acceptedAt:"f_acceptedAt",acc:"f_acc",rej:"f_rej",dt:"f_dt"}}[kind];
   if(record)for(const [key,id] of Object.entries(fields)){const input=$("#"+id);if(input){const value=key==="acceptedAt"?record.acceptedAt||record.dt:record[key];input.value=key==="truck"?String(value??"").toUpperCase().replace(/[^A-Z0-9]/g,""):key==="driver"?String(value??"").replace(/[0-9]/g,""):id==="f_month"?String(value??"").slice(0,7):value??""}}
   const submit=$("#frm .go");if(submit)submit.textContent=kind==="receipts"&&!isSortedReceipt(record)?"Complete sorting":"Save changes";
  }
@@ -647,7 +653,7 @@ function render(){
     const recordFactory=kind==="receipts"?D.returns.find(returnRecord=>returnRecord.id===record.rid)?.f:record.f;
     if(recordFactory)selectedFactory=recordFactory;
    }
-   tab=({dispatch:"Seasoning dispatch",shifts:user.role==="sorting"?"Shift log":"Noodle shift log",returns:user.role==="seasoning"?"Return trucks tracking":record.f==="OTA"?"Return carton tracking":"Return truck",receipts:"Sorting at seasoning"})[kind];
+   tab=({dispatch:"Seasoning dispatch",shifts:user.role==="sorting"?"Shift log":tab==="Sorters"?"Sorters":"Noodle shift log",returns:user.role==="seasoning"?"Return trucks tracking":record.f==="OTA"?"Return carton tracking":"Return truck",receipts:"Sorting at seasoning"})[kind];
    render();
    return;
   }
