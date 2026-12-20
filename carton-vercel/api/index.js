@@ -161,7 +161,7 @@ async function buildShiftRecord(user, input, existing = null) {
   );
   const unifiedKadunaSorting = user.role === "noodle"
     && factory === "KADUNA"
-    && ["good", "bad", "sorter"].every(field => Object.prototype.hasOwnProperty.call(input, field));
+    && ["good", "bad", "sorter", "used"].every(field => Object.prototype.hasOwnProperty.call(input, field));
   if (user.role === "noodle"
     && !unifiedKadunaSorting
     && (!matchingRecord || !hasNonNegativeIntegers(matchingRecord, ["good", "bad"])))
@@ -177,6 +177,7 @@ async function buildShiftRecord(user, input, existing = null) {
     record.good = input.good;
     record.bad = input.bad;
     record.sorter = typeof input.sorter === "string" ? input.sorter.trim() : "";
+    if (unifiedKadunaSorting) record.used = input.used;
     if (!record.sorter || record.sorter.length > 100)
       throw new InputError("Enter the sorting team member's name (up to 100 characters)");
     const allowedSorters = SORTER_NAMES[factory];
@@ -192,9 +193,11 @@ async function buildShiftRecord(user, input, existing = null) {
   }
 
   validateShiftIdentity(record);
-  const requiredValues = user.role === "sorting" || unifiedKadunaSorting
-    ? ["good", "bad"]
-    : user.role === "noodle" ? ["used"] : ["used", "good", "bad"];
+  const requiredValues = unifiedKadunaSorting
+    ? ["good", "bad", "used"]
+    : user.role === "sorting"
+      ? ["good", "bad"]
+      : user.role === "noodle" ? ["used"] : ["used", "good", "bad"];
   if (!hasNonNegativeIntegers(record, requiredValues)) {
     const labels = requiredValues.map(field =>
       field === "used" ? "total consumed" : `${field} cartons`,

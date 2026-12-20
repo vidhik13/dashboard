@@ -93,8 +93,9 @@ factory, date, line, and shift. Good and Bad counts are included in dashboard
 totals as soon as the Sorting Team enters them. Total is entered independently
 and does not need to be present or equal Good + Bad.
 Kaduna uses a single warehouse login. Its warehouse account shows a `Sorters`
-tab for entering Good/Bad counts and selecting the sorter name, plus the
-existing shift-total workflow. OTA and PHC sorting teams keep separate logins.
+tab for entering Good/Bad counts, Used cartons, and selecting the sorter name.
+The separate `Noodle shift log` tab is hidden for Kaduna. OTA and PHC sorting
+teams keep separate logins and their existing shift-total workflow.
 Where edit actions are available, a delete action is also available. Deleting
 a shift removes the whole paired record, including both teams' values.
 
