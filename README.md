@@ -16,9 +16,9 @@ for dispatches, shifts, returns, receipts, and settings.
 5. Keep `AUTH_SECRET` and the existing warehouse/Seasoning password variables
    `AUTH_PASSWORD_KADUNA`, `AUTH_PASSWORD_OTA`, `AUTH_PASSWORD_PHC`, and
    `AUTH_PASSWORD_SEASONING` configured in Vercel. Set separate Sorting Team
-   passwords in Vercel as `AUTH_PASSWORD_SORTING_OTA` and
-   `AUTH_PASSWORD_SORTING_PHC`. Kaduna uses the warehouse login and does not
-   require a separate sorting password. Do not put passwords in the repository.
+   passwords in Vercel as `AUTH_PASSWORD_SORTING_OTA`,
+   `AUTH_PASSWORD_SORTING_PHC`, and `AUTH_PASSWORD_SORTING_KADUNA`. Do not put
+   passwords in the repository.
 6. Apply variables to Production (and Preview if needed), redeploy, then sign
    in as Seasoning and verify that the dashboard loads.
 
@@ -92,10 +92,10 @@ Onion), and Kaduna (Innocent, Anthony). Both teams' entries are paired by
 factory, date, line, and shift. Good and Bad counts are included in dashboard
 totals as soon as the Sorting Team enters them. Total is entered independently
 and does not need to be present or equal Good + Bad.
-Kaduna uses a single warehouse login. Its warehouse account shows a `Sorters`
-tab for entering Good/Bad counts, Used cartons, and selecting the sorter name.
-The separate `Noodle shift log` tab is hidden for Kaduna. OTA and PHC sorting
-teams keep separate logins and their existing shift-total workflow.
+Kaduna retains its separate Sorting Team login. Its Shift log includes
+Good/Bad counts, Used cartons, and the sorter name. Kaduna warehouse retains
+the separate `Noodle shift log` tab for shift totals. OTA and PHC sorting
+teams keep their existing separate logins.
 Where edit actions are available, a delete action is also available. Deleting
 a shift removes the whole paired record, including both teams' values.
 
