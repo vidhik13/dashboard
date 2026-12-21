@@ -244,7 +244,8 @@ function setAuthenticated(ready){
  if(!ready){$("#nav").replaceChildren();$("#view").replaceChildren()}
 }
 function stats(f){
- const s=D.shifts.filter(x=>x.f===f&&["good","bad"].every(key=>Number.isSafeInteger(x[key])&&x[key]>=0)),
+ const s=D.shifts.filter(x=>x.f===f&&["good","bad"].every(key=>Number.isFinite(Number(x[key]))&&Number(x[key])>=0))
+  .map(x=>({...x,good:Number(x.good)||0,bad:Number(x.bad)||0,used:Number(x.used)||0})),
   r=D.returns.filter(x=>x.f===f),
   d=D.dispatch.filter(x=>x.f===f);
  const used=sum(s.filter(x=>Number.isSafeInteger(x.used)&&x.used>=0),"used");
@@ -312,8 +313,9 @@ function truckEtaSummary(factory){
 }
 function recoveryAnalysis(factory){
  const records=D.shifts.filter(record=>record.f===factory
-  &&Number.isSafeInteger(record.good)&&record.good>=0
-  &&Number.isSafeInteger(record.used)&&record.used>=0);
+  &&Number.isFinite(Number(record.good))&&Number(record.good)>=0
+  &&Number.isFinite(Number(record.used))&&Number(record.used)>=0)
+  .map(record=>({...record,good:Number(record.good),bad:Number(record.bad)||0,used:Number(record.used)}));
  const today=new Date(),month=now().slice(0,7);
  const lastMonthDate=new Date(today.getFullYear(),today.getMonth()-1,1);
  const lastMonth=lastMonthDate.getFullYear()+"-"+String(lastMonthDate.getMonth()+1).padStart(2,"0");
