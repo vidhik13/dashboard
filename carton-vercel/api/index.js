@@ -84,7 +84,8 @@ function isSeasoning(user) {
 
 function canManageKind(user, kind) {
   return isSeasoning(user)
-    || (user.role === "noodle" && ["shifts", "returns"].includes(kind))
+    || (user.role === "noodle" && kind === "returns")
+    || (user.role === "noodle" && kind === "shifts" && user.factory !== "KADUNA")
     || (user.role === "sorting" && kind === "shifts");
 }
 

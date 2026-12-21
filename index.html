@@ -528,7 +528,7 @@ function render(){
   ?["Shift log"]
   :user.role==="seasoning"
   ?["Dashboard","Seasoning dispatch","Return trucks tracking","Sorting at seasoning","Savings YTD"]
-  :["Dashboard","Seasoning dispatch",...(user.factory==="KADUNA"?[]:["Noodle shift log"]),user.factory==="OTA"?"Return carton tracking":"Return truck","Sorting at seasoning"];
+  :["Dashboard","Seasoning dispatch","Noodle shift log",user.factory==="OTA"?"Return carton tracking":"Return truck","Sorting at seasoning"];
  if(!tabs.includes(tab))tab=tabs[0];
  $("#nav").innerHTML=tabs.map(t=>`<button class="${t===tab?"on":""}" data-t="${t}">${t}</button>`).join("")+`<button id="logout">Log out</button>`;
  const kind={"Seasoning dispatch":"dispatch","Shift log":"shifts","Noodle shift log":"shifts","Sorters":"shifts","Return truck":"returns","Return carton tracking":"returns","Return trucks tracking":"returns","Sorting at seasoning":"receipts"}[tab];
@@ -545,10 +545,11 @@ function render(){
  }else{
   const isSeasoningReturnTracking=user.role==="seasoning"&&tab==="Return trucks tracking";
   const isSeasoningReceiptTracking=user.role==="seasoning"&&kind==="receipts";
-  const canUpdate=!isSeasoningReturnTracking&&(user.role==="seasoning"||["shifts","returns"].includes(kind));
+  const kadunaReadOnlyShiftLog=user.role==="noodle"&&user.factory==="KADUNA"&&tab==="Noodle shift log";
+  const canUpdate=!kadunaReadOnlyShiftLog&&!isSeasoningReturnTracking&&(user.role==="seasoning"||["shifts","returns"].includes(kind));
   const receiptFactoryFilter=isSeasoningReceiptTracking?`<section class="dashboard-tools"><label>Factory<select id="receiptFactory"${editing?.kind==="receipts"?" disabled":""}>${F.map(factory=>`<option value="${factory}"${factory===selectedFactory?" selected":""}>${factory}</option>`).join("")}</select></label></section>`:"";
   const pendingSorting=isSeasoningReceiptTracking?pendingSortingTable(selectedFactory,true):"";
-  h=receiptFactoryFilter+pendingSorting+(canUpdate?`<form id="frm">${editing?.kind===kind?`<div style="grid-column:1/-1">Editing log <button type="button" class="edit" id="cancelEdit">Cancel</button></div>`:""}${formHTML(kind)}</form>`:"")+rows(kind,isSeasoningReturnTracking);
+  h=receiptFactoryFilter+pendingSorting+(canUpdate?`<form id="frm">${editing?.kind===kind?`<div style="grid-column:1/-1">Editing log <button type="button" class="edit" id="cancelEdit">Cancel</button></div>`:""}${formHTML(kind)}</form>`:"")+rows(kind,isSeasoningReturnTracking||kadunaReadOnlyShiftLog);
  }
  $("#view").innerHTML=h;
  const factorySelect=$("#f_f");
