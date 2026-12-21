@@ -118,6 +118,9 @@ Factory and Seasoning dashboards compare monthly accepted/returned cartons
 with Seasoning dispatches for the same month. Annual figures use the January
 through December calendar year. The dashboard refreshes its period labels when
 the month changes and includes the year in the previous-month label. Factory
+dashboards include a recovery-rate analysis using Good cartons divided by Used
+cartons. The breakdown dropdown shows all shifts or analysis by line, shift,
+and sorter team with summary figures and bar visuals.
 dashboards also list accepted returns awaiting sorting, including pending
 carton totals; OTA omits truck and waybill details. Factory dashboards retain
 the recent returns list.

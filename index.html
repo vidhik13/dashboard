@@ -59,6 +59,20 @@ nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .acceptance-metric span,.acceptance-metric small{display:block;color:var(--mu);font-size:12px}
 .acceptance-metric strong{display:block;margin-top:4px;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .acceptance-metric small{margin-top:3px;font-size:11px}
+.recovery-analysis{grid-column:1/-1;margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
+.recovery-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.recovery-heading h3{margin:0;font-size:13px}
+.recovery-heading label{min-width:150px}
+.recovery-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.recovery-summary>div{padding:10px;background:var(--bg);border-radius:8px}
+.recovery-summary span,.recovery-summary small{display:block;color:var(--mu);font-size:12px}
+.recovery-summary strong{display:block;margin-top:3px;font-size:18px;font-variant-numeric:tabular-nums}
+.recovery-bars{display:grid;gap:8px}
+.recovery-bar-row{display:grid;grid-template-columns:minmax(90px,.7fr) minmax(120px,2fr) 58px;align-items:center;gap:8px;font-size:12px}
+.recovery-bar-track{height:10px;overflow:hidden;border-radius:99px;background:var(--bd)}
+.recovery-bar-fill{height:100%;border-radius:99px;background:var(--ok)}
+.recovery-bar-row strong{text-align:right;font-size:13px}
+.recovery-bar-meta{color:var(--mu);font-size:11px}
 .factory-etas{margin-top:12px;border-top:1px solid var(--bd);padding-top:10px}
 .factory-etas summary{color:var(--ac);font-size:13px;font-weight:600;cursor:pointer}
 .factory-eta-list{display:grid;gap:5px;margin-top:8px;color:var(--mu);font-size:12px}
@@ -118,6 +132,10 @@ body.login-mode main{width:100%;max-width:none;min-height:100vh;box-sizing:borde
 @media(max-width:680px){
  body.login-mode main{padding:18px 14px}
  .login-panel{padding:24px}
+ .recovery-heading{align-items:stretch;flex-direction:column}
+ .recovery-heading label{width:100%}
+ .recovery-summary{grid-template-columns:1fr}
+ .recovery-bar-row{grid-template-columns:minmax(80px,.8fr) minmax(100px,1.5fr) 54px}
  .dashboard-tools{align-items:stretch}
  .dashboard-tools label,.dashboard-tools button{width:100%}
  .factory-card{padding:13px}
@@ -146,7 +164,7 @@ body.login-mode main{width:100%;max-width:none;min-height:100vh;box-sizing:borde
 <script>
 const F=["OTA","PHC","KADUNA"];
 const C=["dispatch","shifts","returns","receipts"];
-let D={dispatch:[],shifts:[],returns:[],receipts:[]},tab="Dashboard",user=null,token=sessionStorage.getItem("carton_token")||"",thr=500,renderedPeriod="",savingsByMonth={};
+let D={dispatch:[],shifts:[],returns:[],receipts:[]},tab="Dashboard",user=null,token=sessionStorage.getItem("carton_token")||"",thr=500,renderedPeriod="",savingsByMonth={},recoveryView="all";
 let selectedFactory=F[0];
 const $=s=>document.querySelector(s);
 const normalizeFactoryName=factory=>{
@@ -290,6 +308,36 @@ function truckEtaSummary(factory){
  return lines.length
   ?`<details class="factory-etas"><summary>Truck ETAs (${lines.length})</summary><div class="factory-eta-list">${lines.map(line=>`<div>${line}</div>`).join("")}</div></details>`
   :"";
+}
+function recoveryAnalysis(factory){
+ const records=D.shifts.filter(record=>record.f===factory
+  &&Number.isSafeInteger(record.good)&&record.good>=0
+  &&Number.isSafeInteger(record.used)&&record.used>=0);
+ const aggregate=rows=>{
+  const used=sum(rows,"used"),good=sum(rows,"good"),bad=sum(rows,"bad");
+  return{used,good,bad,rate:used?good/used*100:null};
+ };
+ const overall=aggregate(records);
+ const groups=new Map();
+ for(const record of records){
+  const key=recoveryView==="line"?`Line ${record.line}`
+   :recoveryView==="shift"?`Shift ${record.sh}`
+   :recoveryView==="sorter"?record.sorter||"Unknown sorter"
+   :"All shifts";
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(record);
+ }
+ const items=[...groups].map(([label,rows])=>({label,...aggregate(rows)}))
+  .filter(item=>item.used>0)
+  .sort((a,b)=>{
+   if(recoveryView==="line"||recoveryView==="shift")return String(a.label).localeCompare(String(b.label),undefined,{numeric:true});
+   return a.label.localeCompare(b.label);
+  });
+ const bars=items.map(item=>{
+  const rate=item.rate===null?0:item.rate;
+  return `<div class="recovery-bar-row"><span>${escapeHTML(item.label)}<small class="recovery-bar-meta"><br>${item.good.toLocaleString()} good / ${item.used.toLocaleString()} used</small></span><div class="recovery-bar-track"><div class="recovery-bar-fill" style="width:${Math.min(100,Math.max(0,rate)).toFixed(1)}%"></div></div><strong>${item.rate===null?"—":percent(item.rate)}</strong></div>`;
+ }).join("");
+ return `<section class="recovery-analysis"><div class="recovery-heading"><h3>Carton recovery rate</h3><label>Analyze<select id="recoveryView"><option value="all"${recoveryView==="all"?" selected":""}>All shifts</option><option value="line"${recoveryView==="line"?" selected":""}>Line wise</option><option value="shift"${recoveryView==="shift"?" selected":""}>Shift wise</option><option value="sorter"${recoveryView==="sorter"?" selected":""}>Sorter team wise</option></select></label></div><div class="recovery-summary"><div><span>Recovery rate</span><strong>${overall.rate===null?"—":percent(overall.rate)}</strong><small>Good ÷ used</small></div><div><span>Good cartons</span><strong>${overall.good.toLocaleString()}</strong></div><div><span>Bad cartons</span><strong>${overall.bad.toLocaleString()}</strong></div><div><span>Used cartons</span><strong>${overall.used.toLocaleString()}</strong></div></div><div class="recovery-bars">${bars||`<span class="mu">No recovery data with used cartons</span>`}</div></section>`;
 }
 const field=(id,l,t="text",ex="")=>`<label>${l}<input id="${id}" type="${t}" ${ex}></label>`;
 const truckNumberField=()=>field("f_truck","Truck no","text",'autocapitalize="characters" autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9]*"');
@@ -539,7 +587,7 @@ function render(){
   const isSeasoning=user.role==="seasoning";
   const factories=isSeasoning?[selectedFactory]:[user.factory];
   const factoryCards=factories.map(f=>{const s=stats(f),al=s.pile>=thr;
-   return `<article class="card factory-card ${al?"alert":""}"><div class="factory-card-head"><strong>${f}</strong>${al?'<span class="badge">Ready to return</span>':'<span class="badge ok">OK</span>'}</div>${acceptanceSummary(s,true)}${returnRateSummary(s)}<div class="factory-total"><span class="mu">Good cartons waiting to return</span><strong>${s.pile.toLocaleString()}</strong></div>${truckEtaSummary(f)}</article>`;
+   return `<article class="card factory-card ${al?"alert":""}"><div class="factory-card-head"><strong>${f}</strong>${al?'<span class="badge">Ready to return</span>':'<span class="badge ok">OK</span>'}</div>${acceptanceSummary(s,true)}${returnRateSummary(s)}${recoveryAnalysis(f)}<div class="factory-total"><span class="mu">Good cartons waiting to return</span><strong>${s.pile.toLocaleString()}</strong></div>${truckEtaSummary(f)}</article>`;
   }).join("");
   h=(isSeasoning?`<section class="dashboard-tools"><label>Factory<select id="dashboardFactory">${F.map(factory=>`<option value="${factory}"${factory===selectedFactory?" selected":""}>${factory}</option>`).join("")}</select></label><label>Alert threshold (good cartons)<input id="thr" type="number" min="0" value="${thr}"></label></section>`:"")+`<div class="section-heading"><h2>${isSeasoning?"Factory overview":user.factory+" dashboard"}</h2></div><div class="grid ${isSeasoning?"factory-grid":""}">${factoryCards}</div>${pendingSortingTable(isSeasoning?selectedFactory:user.factory)}`+(!isSeasoning?`<h2>${user.factory==="OTA"?"Recent carton returns":"Trucks on the way back"}</h2>${rows("returns")}`:"");
  }else{
@@ -556,6 +604,11 @@ function render(){
  const dashboardFactorySelect=$("#dashboardFactory");
  if(dashboardFactorySelect)dashboardFactorySelect.onchange=()=>{
   selectedFactory=dashboardFactorySelect.value;
+  render();
+ };
+ const recoveryViewSelect=$("#recoveryView");
+ if(recoveryViewSelect)recoveryViewSelect.onchange=()=>{
+  recoveryView=recoveryViewSelect.value;
   render();
  };
  const receiptFactorySelect=$("#receiptFactory");
