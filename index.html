@@ -64,7 +64,7 @@ nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .recovery-heading h3{margin:0;font-size:13px}
 .recovery-heading>div{display:flex;gap:8px}
 .recovery-heading label{min-width:150px}
-.recovery-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.recovery-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .recovery-summary>div{padding:10px;background:var(--bg);border-radius:8px}
 .recovery-summary span,.recovery-summary small{display:block;color:var(--mu);font-size:12px}
 .recovery-summary strong{display:block;margin-top:3px;font-size:18px;font-variant-numeric:tabular-nums}
@@ -329,6 +329,7 @@ function recoveryAnalysis(factory){
   return{used,good,bad,rate:used?good/used*100:null};
  };
  const overall=aggregate(filteredRecords);
+ const live=aggregate(records);
  const groups=new Map();
  for(const record of filteredRecords){
   const key=recoveryView==="line"?`Line ${record.line}`
@@ -348,7 +349,7 @@ function recoveryAnalysis(factory){
   const rate=item.rate===null?0:item.rate;
   return `<div class="recovery-bar-row"><span>${escapeHTML(item.label)}<small class="recovery-bar-meta"><br>${item.good.toLocaleString()} good / ${item.used.toLocaleString()} used</small></span><div class="recovery-bar-track"><div class="recovery-bar-fill" style="width:${Math.min(100,Math.max(0,rate)).toFixed(1)}%"></div></div><strong>${item.rate===null?"—":percent(item.rate)}</strong></div>`;
  }).join("");
- return `<section class="recovery-analysis"><div class="recovery-heading"><h3>Carton recovery rate · ${escapeHTML(periodLabels[recoveryPeriod])}</h3><div><label>Period<select id="recoveryPeriod"><option value="mtd"${recoveryPeriod==="mtd"?" selected":""}>MTD</option><option value="lastMonth"${recoveryPeriod==="lastMonth"?" selected":""}>Last month</option><option value="ytd"${recoveryPeriod==="ytd"?" selected":""}>YTD</option><option value="all"${recoveryPeriod==="all"?" selected":""}>All</option></select></label><label>Analyze<select id="recoveryView"><option value="all"${recoveryView==="all"?" selected":""}>All shifts</option><option value="line"${recoveryView==="line"?" selected":""}>Line wise</option><option value="shift"${recoveryView==="shift"?" selected":""}>Shift wise</option><option value="sorter"${recoveryView==="sorter"?" selected":""}>Sorter team wise</option></select></label></div></div><div class="recovery-summary"><div><span>Recovery rate</span><strong>${overall.rate===null?"—":percent(overall.rate)}</strong><small>Good ÷ used</small></div><div><span>Good cartons</span><strong>${overall.good.toLocaleString()}</strong></div><div><span>Bad cartons</span><strong>${overall.bad.toLocaleString()}</strong></div><div><span>Used cartons</span><strong>${overall.used.toLocaleString()}</strong></div></div><div class="recovery-bars">${bars||`<span class="mu">No recovery data for ${escapeHTML(periodLabels[recoveryPeriod])}</span>`}</div></section>`;
+ return `<section class="recovery-analysis"><div class="recovery-heading"><h3>Carton recovery rate · ${escapeHTML(periodLabels[recoveryPeriod])}</h3><div><label>Period<select id="recoveryPeriod"><option value="mtd"${recoveryPeriod==="mtd"?" selected":""}>MTD</option><option value="lastMonth"${recoveryPeriod==="lastMonth"?" selected":""}>Last month</option><option value="ytd"${recoveryPeriod==="ytd"?" selected":""}>YTD</option><option value="all"${recoveryPeriod==="all"?" selected":""}>All</option></select></label><label>Analyze<select id="recoveryView"><option value="all"${recoveryView==="all"?" selected":""}>All shifts</option><option value="line"${recoveryView==="line"?" selected":""}>Line wise</option><option value="shift"${recoveryView==="shift"?" selected":""}>Shift wise</option><option value="sorter"${recoveryView==="sorter"?" selected":""}>Sorter team wise</option></select></label></div></div><div class="recovery-summary"><div><span>Live recovery rate</span><strong>${live.rate===null?"—":percent(live.rate)}</strong><small>${live.good.toLocaleString()} good / ${live.used.toLocaleString()} used · all time</small></div><div><span>${periodLabels[recoveryPeriod]} recovery</span><strong>${overall.rate===null?"—":percent(overall.rate)}</strong><small>Good ÷ used</small></div><div><span>Good cartons</span><strong>${overall.good.toLocaleString()}</strong></div><div><span>Bad cartons</span><strong>${overall.bad.toLocaleString()}</strong></div><div><span>Used cartons</span><strong>${overall.used.toLocaleString()}</strong></div></div><div class="recovery-bars">${bars||`<span class="mu">No recovery data for ${escapeHTML(periodLabels[recoveryPeriod])}</span>`}</div></section>`;
 }
 const field=(id,l,t="text",ex="")=>`<label>${l}<input id="${id}" type="${t}" ${ex}></label>`;
 const truckNumberField=()=>field("f_truck","Truck no","text",'autocapitalize="characters" autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9]*"');
