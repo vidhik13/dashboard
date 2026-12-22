@@ -600,7 +600,10 @@ function render(){
   const isSeasoning=user.role==="seasoning";
   const factories=isSeasoning?[selectedFactory]:[user.factory];
   const factoryCards=factories.map(f=>{const s=stats(f),al=s.pile>=thr;
-   return `<article class="card factory-card ${al?"alert":""}"><div class="factory-card-head"><strong>${f}</strong>${al?'<span class="badge">Ready to return</span>':'<span class="badge ok">OK</span>'}</div>${acceptanceSummary(s,true)}${returnRateSummary(s)}${recoveryAnalysis(f)}<div class="factory-total"><span class="mu">Good cartons waiting to return</span><strong>${s.pile.toLocaleString()}</strong></div>${truckEtaSummary(f)}</article>`;
+   const waitingLabel=isSeasoning
+    ?`Good cartons at ${f} waiting to be returned to Seasoning`
+    :"Good cartons waiting to return";
+   return `<article class="card factory-card ${al?"alert":""}"><div class="factory-card-head"><strong>${f}</strong>${al?'<span class="badge">Ready to return</span>':'<span class="badge ok">OK</span>'}</div>${acceptanceSummary(s,true)}${returnRateSummary(s)}${recoveryAnalysis(f)}<div class="factory-total"><span class="mu">${waitingLabel}</span><strong>${s.pile.toLocaleString()}</strong></div>${truckEtaSummary(f)}</article>`;
   }).join("");
   h=(isSeasoning?`<section class="dashboard-tools"><label>Factory<select id="dashboardFactory">${F.map(factory=>`<option value="${factory}"${factory===selectedFactory?" selected":""}>${factory}</option>`).join("")}</select></label><label>Alert threshold (good cartons)<input id="thr" type="number" min="0" value="${thr}"></label></section>`:"")+`<div class="section-heading"><h2>${isSeasoning?"Factory overview":user.factory+" dashboard"}</h2></div><div class="grid ${isSeasoning?"factory-grid":""}">${factoryCards}</div>${pendingSortingTable(isSeasoning?selectedFactory:user.factory)}`+(!isSeasoning?`<h2>${user.factory==="OTA"?"Recent carton returns":"Trucks on the way back"}</h2>${rows("returns")}`:"");
  }else{

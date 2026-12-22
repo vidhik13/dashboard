@@ -122,6 +122,8 @@ dashboards include recovery-rate analysis for sorting performance. MTD is the
 default period; the period dropdown also provides last
 month, YTD, and all-time views. The breakdown dropdown shows all shifts or
 analysis by line, shift, and sorter team with summary figures and bar visuals.
+On the Seasoning dashboard, each factory card shows that factory's good cartons
+currently waiting to be returned to Seasoning.
 dashboards also list accepted returns awaiting sorting, including pending
 carton totals; OTA omits truck and waybill details. Factory dashboards retain
 the recent returns list.
