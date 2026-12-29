@@ -568,6 +568,45 @@ function renderSavingsYtd(){
  <div class="grid savings-grid">${cards}</div>
  <section class="card savings-summary-card"><div class="section-heading"><h2>Overall savings</h2><span class="mu">Numbers, YTD & MTD</span></div><div class="savings-overall"><div class="savings-totals"><div class="factory-metric"><span>Total cartons accepted YTD</span><strong>${totalAccepted.toLocaleString()}</strong></div><div class="factory-metric"><span>Total gross</span><strong>${savingsMoney(totalGross)}</strong></div><div class="factory-metric"><span>Total deductions</span><strong>${savingsMoney(totalDeductions)}</strong></div><div class="factory-metric savings-total"><span>Total savings YTD</span><strong>${savingsMoney(totalSavings)}</strong></div></div><div class="savings-chart-panel"><h3>YTD</h3>${ytdChart}<div class="chart-center-note mu">Total savings: <strong>${savingsMoney(totalSavings)}</strong></div></div><div class="savings-chart-panel"><h3>MTD · ${escapeHTML(currentMonthLabel)}</h3>${mtdChart}<div class="chart-center-note mu">Total savings: <strong>${savingsMoney(mtdRow.totalSavings)}</strong></div></div></div></section>`;
 }
+function comprehensiveReport(){
+ const month=now().slice(0,7),year=month.slice(0,4);
+ const periodStats=(factory,period)=>{
+  const shifts=D.shifts.filter(record=>record.f===factory
+   &&Number.isFinite(Number(record.good))&&Number.isFinite(Number(record.used))
+   &&String(record.date||"").slice(0,period.length)===period);
+  const dispatch=D.dispatch.filter(record=>record.f===factory&&String(record.dt||"").slice(0,period.length)===period);
+  const returns=D.returns.filter(record=>record.f===factory&&String(record.dt||"").slice(0,period.length)===period);
+  const returnIds=new Set(returns.map(record=>record.id));
+  const receipts=D.receipts.filter(record=>isSortedReceipt(record)&&returnIds.has(record.rid));
+  const good=sum(shifts,"good"),bad=sum(shifts,"bad"),used=sum(shifts,"used");
+  const sent=sum(dispatch,"qty"),returned=sum(returns,"qty"),accepted=sum(receipts,"acc");
+  return{sent,returned,accepted,good,bad,used,
+   returnRate:sent?returned/sent*100:null,
+   acceptanceRate:sent?accepted/sent*100:null,
+   recoveryRate:used?good/used*100:null};
+ };
+ const reportPeriod=period=>{
+  const rows=F.map(factory=>({factory,...periodStats(factory,period)}));
+  const total=rows.reduce((acc,row)=>({
+   sent:acc.sent+row.sent,returned:acc.returned+row.returned,accepted:acc.accepted+row.accepted,
+   good:acc.good+row.good,bad:acc.bad+row.bad,used:acc.used+row.used
+  }),{sent:0,returned:0,accepted:0,good:0,bad:0,used:0});
+  total.returnRate=total.sent?total.returned/total.sent*100:null;
+  total.acceptanceRate=total.sent?total.accepted/total.sent*100:null;
+  total.recoveryRate=total.used?total.good/total.used*100:null;
+  rows.push({factory:"ALL FACTORIES",...total});
+  return rows;
+ };
+ const tableRows=(rows)=>rows.map(row=>`<tr><th scope="row">${escapeHTML(row.factory)}</th><td>${row.sent.toLocaleString()}</td><td>${row.returned.toLocaleString()}</td><td>${row.accepted.toLocaleString()}</td><td>${row.good.toLocaleString()}</td><td>${row.bad.toLocaleString()}</td><td>${row.used.toLocaleString()}</td><td>${row.returnRate===null?"—":percent(row.returnRate)}</td><td>${row.acceptanceRate===null?"—":percent(row.acceptanceRate)}</td><td>${row.recoveryRate===null?"—":percent(row.recoveryRate)}</td></tr>`).join("");
+ const chart=(title,field,period)=>`<section class="card"><h3>${escapeHTML(title)}</h3><div class="recovery-bars">${F.map(factory=>{
+  const row=periodStats(factory,period),value=row[field]||0;
+  return `<div class="recovery-bar-row"><span>${factory}</span><div class="recovery-bar-track"><div class="recovery-bar-fill" style="width:${Math.min(100,value).toFixed(1)}%"></div></div><strong>${percent(value)}</strong></div>`;
+ }).join("")}</div></section>`;
+ const mtd=reportPeriod(month),ytd=reportPeriod(year);
+ return `<section class="card"><div class="section-heading"><h2>Comprehensive report · MTD</h2><span class="mu">${escapeHTML(new Date().toLocaleString(undefined,{month:"long",year:"numeric"}))}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(mtd)}</table></div></section>
+ <section class="card"><div class="section-heading"><h2>Comprehensive report · YTD</h2><span class="mu">${year}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(ytd)}</table></div></section>
+ <div class="grid">${chart("MTD return rate","returnRate",month)}${chart("MTD acceptance rate","acceptanceRate",month)}${chart("MTD recovery rate","recoveryRate",month)}${chart("YTD return rate","returnRate",year)}${chart("YTD acceptance rate","acceptanceRate",year)}${chart("YTD recovery rate","recoveryRate",year)}</div>`;
+}
 function pendingSortingTable(factory,canComplete=false){
  const pending=D.receipts.filter(receipt=>!isSortedReceipt(receipt)).map(receipt=>({...receipt,returnRecord:D.returns.find(item=>item.id===receipt.rid)})).filter(receipt=>receipt.returnRecord?.f===factory);
  const total=pending.reduce((sum,receipt)=>sum+(Number(receipt.returnRecord.qty)||0),0);
@@ -588,13 +627,15 @@ function render(){
  const tabs=user.role==="sorting"
   ?["Shift log"]
   :user.role==="seasoning"
-  ?["Dashboard","Seasoning dispatch","Return trucks tracking","Sorting at seasoning","Savings YTD"]
+  ?["Dashboard","Comprehensive report","Seasoning dispatch","Return trucks tracking","Sorting at seasoning","Savings YTD"]
   :["Dashboard","Seasoning dispatch","Noodle shift log",user.factory==="OTA"?"Return carton tracking":"Return truck","Sorting at seasoning"];
  if(!tabs.includes(tab))tab=tabs[0];
  $("#nav").innerHTML=tabs.map(t=>`<button class="${t===tab?"on":""}" data-t="${t}">${t}</button>`).join("")+`<button id="logout">Log out</button>`;
  const kind={"Seasoning dispatch":"dispatch","Shift log":"shifts","Noodle shift log":"shifts","Sorters":"shifts","Return truck":"returns","Return carton tracking":"returns","Return trucks tracking":"returns","Sorting at seasoning":"receipts"}[tab];
  let h="";
- if(tab==="Savings YTD"){
+ if(tab==="Comprehensive report"){
+  h=comprehensiveReport();
+ }else if(tab==="Savings YTD"){
   h=renderSavingsYtd();
  }else if(!kind){
   const isSeasoning=user.role==="seasoning";
