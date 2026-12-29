@@ -123,7 +123,8 @@ default period; the period dropdown also provides last
 month, YTD, and all-time views. The breakdown dropdown shows all shifts or
 analysis by line, shift, and sorter team with summary figures and bar visuals.
 The Seasoning account also has a Comprehensive report tab with MTD and YTD
-performance for OTA, PHC, Kaduna, and the combined all-factories total.
+performance for OTA, PHC, Kaduna, and the combined all-factories total. Each
+period's table and visual charts stay grouped together, with YTD below MTD.
 On the Seasoning dashboard, each factory card shows that factory's good cartons
 currently waiting to be returned to Seasoning.
 dashboards also list accepted returns awaiting sorting, including pending
