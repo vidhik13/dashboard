@@ -583,6 +583,65 @@ function periodStatsForReport(factory,period){
   acceptanceRate:sent?accepted/sent*100:null,
   recoveryRate:used?good/used*100:null};
 }
+function excelXmlValue(value){
+ return escapeHTML(String(value??""));
+}
+function excelXmlSheet(name,rows){
+ const body=rows.map(row=>`<Row>${row.map(value=>`<Cell><Data ss:Type="${typeof value==="number"?"Number":"String"}">${excelXmlValue(value)}</Data></Cell>`).join("")}</Row>`).join("");
+ return `<Worksheet ss:Name="${excelXmlValue(name)}"><Table>${body}</Table></Worksheet>`;
+}
+function downloadExcelReport(period,factory=null){
+ const isYtd=period==="ytd";
+ const periodValue=isYtd?now().slice(0,4):now().slice(0,7);
+ const factories=factory?[factory]:F;
+ const inPeriod=record=>String(record.dt||record.date||record.acceptedAt||record.dt||"").slice(0,periodValue.length)===periodValue;
+ const summaryRows=[
+  ["PERFORMANCE SUMMARY",isYtd?"YTD":"MTD"],
+  ["Factory","Dispatched","Returned","Accepted","Good","Bad","Used","Return rate","Acceptance rate","Recovery rate"],
+  ...factories.map(factoryName=>{
+   const row={factory:factoryName,...periodStatsForReport(factoryName,periodValue)};
+   return [row.factory,row.sent,row.returned,row.accepted,row.good,row.bad,row.used,
+    row.returnRate===null?"0.0%":row.returnRate.toFixed(1)+"%",
+    row.acceptanceRate===null?"0.0%":row.acceptanceRate.toFixed(1)+"%",
+    row.recoveryRate===null?"0.0%":row.recoveryRate.toFixed(1)+"%"];
+  }),
+  [],
+  ["CHARTS"],
+  ["Factory","Return rate","Visual","Acceptance rate","Visual","Recovery rate","Visual"],
+  ...factories.map(factoryName=>{
+   const row=periodStatsForReport(factoryName,periodValue);
+   const bar=value=>`|${"█".repeat(Math.round(Math.max(0,Math.min(100,value))/5))}${" ".repeat(20-Math.round(Math.max(0,Math.min(100,value))/5))}|`;
+   return [factoryName,row.returnRate===null?"0.0%":row.returnRate.toFixed(1)+"%",bar(row.returnRate||0),
+    row.acceptanceRate===null?"0.0%":row.acceptanceRate.toFixed(1)+"%",bar(row.acceptanceRate||0),
+    row.recoveryRate===null?"0.0%":row.recoveryRate.toFixed(1)+"%",bar(row.recoveryRate||0)];
+  })
+ ];
+ const dispatchRows=[["Date","Factory","Cartons sent"],...D.dispatch.filter(record=>factories.includes(record.f)&&inPeriod(record)).sort((a,b)=>String(a.dt).localeCompare(String(b.dt))).map(record=>[record.dt,record.f,record.qty])];
+ const returnRows=[["Dispatched","Factory","Truck","Waybill","Qty","ETA"],...D.returns.filter(record=>factories.includes(record.f)&&inPeriod(record)).sort((a,b)=>String(a.dt).localeCompare(String(b.dt))).map(record=>[record.dt,record.f,record.truck||"",record.wb||"",record.qty,record.eta||""])];
+ const shiftRows=[["Date","Factory","Line","Shift","Sorter","Good","Bad","Used"],...D.shifts.filter(record=>factories.includes(record.f)&&inPeriod(record)).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(record=>[record.date,record.f,record.line,record.sh,record.sorter||"",record.good||0,record.bad||0,record.used||0])];
+ const receiptRows=[["Accepted at","Sorting completed","Factory","Truck","Waybill","Accepted","Rejected"],...D.receipts.filter(record=>{
+  const returnRecord=D.returns.find(item=>item.id===record.rid);
+  return returnRecord&&factories.includes(returnRecord.f)&&String(record.acceptedAt||record.dt||"").slice(0,periodValue.length)===periodValue;
+ }).sort((a,b)=>String(a.acceptedAt||a.dt).localeCompare(String(b.acceptedAt||b.dt))).map(record=>{
+  const returnRecord=D.returns.find(item=>item.id===record.rid)||{};
+  return [record.acceptedAt||"",record.dt||"",returnRecord.f||"",returnRecord.truck||"",returnRecord.wb||"",record.acc||0,record.rej||0];
+ })];
+ const sheets=[
+  excelXmlSheet("Summary",summaryRows),
+  excelXmlSheet("Dispatch entries",dispatchRows),
+  excelXmlSheet("Return entries",returnRows),
+  excelXmlSheet("Shift entries",shiftRows),
+  excelXmlSheet("Receipt entries",receiptRows)
+ ];
+ const xml=`<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheets.join("")}</Workbook>`;
+ const blob=new Blob([xml],{type:"application/vnd.ms-excel;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download=`${factory||"All_factories"}_${isYtd?"YTD":"MTD"}_report_${periodValue}.xls`;
+ link.click();
+ URL.revokeObjectURL(url);
+}
 function comprehensiveReport(){
  const month=now().slice(0,7),year=month.slice(0,4);
  const periodStats=periodStatsForReport;
@@ -606,7 +665,7 @@ function comprehensiveReport(){
  const mtd=reportPeriod(month),ytd=reportPeriod(year);
  return `<section class="card"><div class="section-heading"><h2>Comprehensive report · MTD</h2><span class="mu">${escapeHTML(new Date().toLocaleString(undefined,{month:"long",year:"numeric"}))}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(mtd)}</table></div><div class="grid">${chart("MTD return rate","returnRate",month)}${chart("MTD acceptance rate","acceptanceRate",month)}${chart("MTD recovery rate","recoveryRate",month)}</div></section>
  <section class="card"><div class="section-heading"><h2>Comprehensive report · YTD</h2><span class="mu">${year}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(ytd)}</table></div><div class="grid">${chart("YTD return rate","returnRate",year)}${chart("YTD acceptance rate","acceptanceRate",year)}${chart("YTD recovery rate","recoveryRate",year)}</div></section>
- <section class="card"><div class="section-heading"><h2>Download reports</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-report="mtd">Download MTD CSV</button><button class="go" type="button" data-download-report="ytd">Download YTD CSV</button></div></section>`;
+ <section class="card"><div class="section-heading"><h2>Download reports</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-report="mtd">Download MTD Excel report</button><button class="go" type="button" data-download-report="ytd">Download YTD Excel report</button></div></section>`;
 }
 function pendingSortingTable(factory,canComplete=false){
  const pending=D.receipts.filter(receipt=>!isSortedReceipt(receipt)).map(receipt=>({...receipt,returnRecord:D.returns.find(item=>item.id===receipt.rid)})).filter(receipt=>receipt.returnRecord?.f===factory);
@@ -645,7 +704,7 @@ function render(){
    const waitingLabel=isSeasoning
     ?`Good cartons at ${f} waiting to be returned to Seasoning`
     :"Good cartons waiting to return";
-   const reportButtons=`<div class="factory-report-actions" style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-factory-report="${f}" data-period="mtd">Download MTD CSV</button><button class="go" type="button" data-download-factory-report="${f}" data-period="ytd">Download YTD CSV</button></div>`;
+   const reportButtons=`<div class="factory-report-actions" style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-factory-report="${f}" data-period="mtd">Download MTD Excel report</button><button class="go" type="button" data-download-factory-report="${f}" data-period="ytd">Download YTD Excel report</button></div>`;
    return `<article class="card factory-card ${al?"alert":""}"><div class="factory-card-head"><strong>${f}</strong>${al?'<span class="badge">Ready to return</span>':'<span class="badge ok">OK</span>'}</div>${acceptanceSummary(s,true)}${returnRateSummary(s)}${recoveryAnalysis(f)}<div class="factory-total"><span class="mu">${waitingLabel}</span><strong>${s.pile.toLocaleString()}</strong></div>${reportButtons}${truckEtaSummary(f)}</article>`;
   }).join("");
   h=(isSeasoning?`<section class="dashboard-tools"><label>Factory<select id="dashboardFactory">${F.map(factory=>`<option value="${factory}"${factory===selectedFactory?" selected":""}>${factory}</option>`).join("")}</select></label><label>Alert threshold (good cartons)<input id="thr" type="number" min="0" value="${thr}"></label></section>`:"")+`<div class="section-heading"><h2>${isSeasoning?"Factory overview":user.factory+" dashboard"}</h2></div><div class="grid ${isSeasoning?"factory-grid":""}">${factoryCards}</div>${pendingSortingTable(isSeasoning?selectedFactory:user.factory)}`+(!isSeasoning?`<h2>${user.factory==="OTA"?"Recent carton returns":"Trucks on the way back"}</h2>${rows("returns")}`:"");
@@ -676,43 +735,11 @@ function render(){
   render();
  };
  const downloadFactoryReport=(factory,period)=>{
-  const isYtd=period==="ytd";
-  const reportPeriodValue=isYtd?now().slice(0,4):now().slice(0,7);
-  const row={factory,...periodStatsForReport(factory,reportPeriodValue)};
-  const csvRows=[
-   ["Factory","Dispatched","Returned","Accepted","Good","Bad","Used","Return rate","Acceptance rate","Recovery rate"],
-   [row.factory,row.sent,row.returned,row.accepted,row.good,row.bad,row.used,
-    row.returnRate===null?"":row.returnRate.toFixed(2)+"%",
-    row.acceptanceRate===null?"":row.acceptanceRate.toFixed(2)+"%",
-    row.recoveryRate===null?"":row.recoveryRate.toFixed(2)+"%"]
-  ];
-  const csv=csvRows.map(row=>row.map(value=>`"${String(value).replace(/"/g,'""')}"`).join(",")).join("\r\n");
-  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-  const link=document.createElement("a");
-  link.href=url;
-  link.download=`${factory}_${isYtd?"YTD":"MTD"}_report_${reportPeriodValue}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadExcelReport(period,factory);
  };
  document.querySelectorAll("[data-download-factory-report]").forEach(button=>button.onclick=()=>downloadFactoryReport(button.dataset.downloadFactoryReport,button.dataset.period));
  const downloadReport=period=>{
-  const isYtd=period==="ytd";
-  const reportPeriodValue=isYtd?now().slice(0,4):now().slice(0,7);
-  const rows=F.map(factory=>({factory,...periodStatsForReport(factory,reportPeriodValue)}));
-  const headers=["Factory","Dispatched","Returned","Accepted","Good","Bad","Used","Return rate","Acceptance rate","Recovery rate"];
-  const csvRows=[headers,...rows.map(row=>[
-   row.factory,row.sent,row.returned,row.accepted,row.good,row.bad,row.used,
-   row.returnRate===null?"":row.returnRate.toFixed(2)+"%",
-   row.acceptanceRate===null?"":row.acceptanceRate.toFixed(2)+"%",
-   row.recoveryRate===null?"":row.recoveryRate.toFixed(2)+"%"
-  ])];
-  const csv=csvRows.map(row=>row.map(value=>`"${String(value).replace(/"/g,'""')}"`).join(",")).join("\r\n");
-  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-  const link=document.createElement("a");
-  link.href=url;
-  link.download=`${isYtd?"YTD":"MTD"}_factory_report_${reportPeriodValue}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadExcelReport(period);
  };
  document.querySelectorAll("[data-download-report]").forEach(button=>button.onclick=()=>downloadReport(button.dataset.downloadReport));
  const receiptFactorySelect=$("#receiptFactory");
