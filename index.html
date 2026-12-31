@@ -73,6 +73,7 @@ nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .recovery-bar-track{height:10px;overflow:hidden;border-radius:99px;background:var(--bd)}
 .recovery-bar-fill{height:100%;border-radius:99px;background:var(--ok)}
 .recovery-bar-row strong{text-align:right;font-size:13px}
+.email-report-text{width:100%;min-height:250px;resize:vertical}
 .factory-etas{margin-top:12px;border-top:1px solid var(--bd);padding-top:10px}
 .factory-etas summary{color:var(--ac);font-size:13px;font-weight:600;cursor:pointer}
 .factory-eta-list{display:grid;gap:5px;margin-top:8px;color:var(--mu);font-size:12px}
@@ -603,8 +604,61 @@ function comprehensiveReport(){
   return `<div class="recovery-bar-row"><span>${factory}</span><div class="recovery-bar-track"><div class="recovery-bar-fill" style="width:${Math.min(100,value).toFixed(1)}%"></div></div><strong>${percent(value)}</strong></div>`;
  }).join("")}</div></section>`;
  const mtd=reportPeriod(month),ytd=reportPeriod(year);
+ const emailRecipients={
+  OTA:"chiedu.iwegbu@dufil.com",
+  PHC:"barry.onwunalu@dufil.com",
+  KADUNA:"manish.joshi@dufil.com"
+ };
+ const emailCc="rohit.kedia@dufil.com,ibukun.onifade@dufil.com";
+ const today=new Date();
+ const lastMonthDate=new Date(today.getFullYear(),today.getMonth()-1,1);
+ const lastMonth=lastMonthDate.getFullYear()+"-"+String(lastMonthDate.getMonth()+1).padStart(2,"0");
+ const lastMonthLabel=lastMonthDate.toLocaleString(undefined,{month:"long",year:"numeric"});
+ const emailReport=(factory)=>{
+  const current=periodStats(factory,lastMonth),yearStats=periodStats(factory,year);
+  const achievements=[];
+  if(current.recoveryRate!==null)achievements.push(`Recovery rate: ${percent(current.recoveryRate)}.`);
+  if(current.returnRate!==null)achievements.push(`Carton return rate: ${percent(current.returnRate)}.`);
+  if(current.acceptanceRate!==null)achievements.push(`Seasoning acceptance rate: ${percent(current.acceptanceRate)}.`);
+  return [
+   `Monthly Performance Report - ${factory} - ${lastMonthLabel}`,
+   "",
+   `Dear ${factory} Factory Manager,`,
+   "",
+   "Please find the performance report below.",
+   "",
+   `Last month (${lastMonthLabel})`,
+   `Dispatched cartons: ${current.sent.toLocaleString()}`,
+   `Returned cartons: ${current.returned.toLocaleString()}`,
+   `Accepted cartons: ${current.accepted.toLocaleString()}`,
+   `Good cartons: ${current.good.toLocaleString()}`,
+   `Bad cartons: ${current.bad.toLocaleString()}`,
+   `Used cartons: ${current.used.toLocaleString()}`,
+   `Return rate: ${current.returnRate===null?"0.0%":percent(current.returnRate)}`,
+   `Acceptance rate: ${current.acceptanceRate===null?"0.0%":percent(current.acceptanceRate)}`,
+   `Recovery rate: ${current.recoveryRate===null?"0.0%":percent(current.recoveryRate)}`,
+   "",
+   "Achievements",
+   ...(achievements.length?achievements:["No recorded rate achievements for the period."]),
+   "",
+   `YTD ${year}`,
+   `Dispatched cartons: ${yearStats.sent.toLocaleString()}`,
+   `Returned cartons: ${yearStats.returned.toLocaleString()}`,
+   `Accepted cartons: ${yearStats.accepted.toLocaleString()}`,
+   `Good cartons: ${yearStats.good.toLocaleString()}`,
+   `Bad cartons: ${yearStats.bad.toLocaleString()}`,
+   `Used cartons: ${yearStats.used.toLocaleString()}`,
+   `Return rate: ${yearStats.returnRate===null?"0.0%":percent(yearStats.returnRate)}`,
+   `Acceptance rate: ${yearStats.acceptanceRate===null?"0.0%":percent(yearStats.acceptanceRate)}`,
+   `Recovery rate: ${yearStats.recoveryRate===null?"0.0%":percent(yearStats.recoveryRate)}`,
+   "",
+   "Regards,"
+  ].join("\n");
+ };
+ const emailCards=F.map(factory=>`<article class="card"><div class="factory-card-head"><strong>${factory} monthly email</strong></div><p class="mu">To: ${escapeHTML(emailRecipients[factory])}<br>CC: ${escapeHTML(emailCc)}</p><textarea class="email-report-text" id="email_${factory}" readonly aria-label="${factory} monthly email report">${escapeHTML(emailReport(factory))}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="go" type="button" data-copy-email="${factory}">Copy report</button><button class="edit" type="button" data-open-email="${factory}">Open email draft</button></div></article>`).join("");
  return `<section class="card"><div class="section-heading"><h2>Comprehensive report · MTD</h2><span class="mu">${escapeHTML(new Date().toLocaleString(undefined,{month:"long",year:"numeric"}))}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(mtd)}</table></div><div class="grid">${chart("MTD return rate","returnRate",month)}${chart("MTD acceptance rate","acceptanceRate",month)}${chart("MTD recovery rate","recoveryRate",month)}</div></section>
- <section class="card"><div class="section-heading"><h2>Comprehensive report · YTD</h2><span class="mu">${year}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(ytd)}</table></div><div class="grid">${chart("YTD return rate","returnRate",year)}${chart("YTD acceptance rate","acceptanceRate",year)}${chart("YTD recovery rate","recoveryRate",year)}</div></section>`;
+ <section class="card"><div class="section-heading"><h2>Comprehensive report · YTD</h2><span class="mu">${year}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(ytd)}</table></div><div class="grid">${chart("YTD return rate","returnRate",year)}${chart("YTD acceptance rate","acceptanceRate",year)}${chart("YTD recovery rate","recoveryRate",year)}</div></section>
+ <section><div class="section-heading"><h2>Factory email reports</h2><span class="mu">Last month plus YTD</span></div><div class="grid">${emailCards}</div></section>`;
 }
 function pendingSortingTable(factory,canComplete=false){
  const pending=D.receipts.filter(receipt=>!isSortedReceipt(receipt)).map(receipt=>({...receipt,returnRecord:D.returns.find(item=>item.id===receipt.rid)})).filter(receipt=>receipt.returnRecord?.f===factory);
@@ -672,6 +726,22 @@ function render(){
   recoveryPeriod=recoveryPeriodSelect.value;
   render();
  };
+ document.querySelectorAll("[data-copy-email]").forEach(button=>button.onclick=async()=>{
+  const factory=button.dataset.copyEmail;
+  const text=$("#email_"+factory)?.value||"";
+  try{
+   await navigator.clipboard.writeText(text);
+   $("#msg").textContent=`${factory} email report copied`;
+  }catch(error){$("#msg").textContent="Could not copy the report. Select the text and copy it manually."; }
+ });
+ document.querySelectorAll("[data-open-email]").forEach(button=>button.onclick=()=>{
+  const factory=button.dataset.openEmail;
+  const subject=`Monthly Performance Report - ${factory} - ${new Date(new Date().getFullYear(),new Date().getMonth()-1,1).toLocaleString(undefined,{month:"long",year:"numeric"})}`;
+  const body=$("#email_"+factory)?.value||"";
+  const recipients={OTA:"chiedu.iwegbu@dufil.com",PHC:"barry.onwunalu@dufil.com",KADUNA:"manish.joshi@dufil.com"};
+  const cc="rohit.kedia@dufil.com,ibukun.onifade@dufil.com";
+  window.location.href=`mailto:${encodeURIComponent(recipients[factory])}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+ });
  const receiptFactorySelect=$("#receiptFactory");
  if(receiptFactorySelect)receiptFactorySelect.onchange=()=>{
   selectedFactory=receiptFactorySelect.value;

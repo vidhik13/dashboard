@@ -127,6 +127,9 @@ performance for OTA, PHC, Kaduna, and the combined all-factories total. Each
 period's table and visual charts stay grouped together, with YTD below MTD.
 On the Seasoning dashboard, each factory card shows that factory's good cartons
 currently waiting to be returned to Seasoning.
+The Comprehensive report also provides factory-specific monthly email drafts
+for manual sending. Each draft uses the previous month's performance plus YTD
+figures and includes the configured manager recipient and shared CCs.
 dashboards also list accepted returns awaiting sorting, including pending
 carton totals; OTA omits truck and waybill details. Factory dashboards retain
 the recent returns list.
