@@ -655,7 +655,7 @@ function comprehensiveReport(){
    "Regards,"
   ].join("\n");
  };
- const emailCards=F.map(factory=>`<article class="card"><div class="factory-card-head"><strong>${factory} monthly email</strong></div><p class="mu">To: ${escapeHTML(emailRecipients[factory])}<br>CC: ${escapeHTML(emailCc)}</p><textarea class="email-report-text" id="email_${factory}" readonly aria-label="${factory} monthly email report">${escapeHTML(emailReport(factory))}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="go" type="button" data-copy-email="${factory}">Copy report</button><button class="edit" type="button" data-open-email="${factory}">Open email draft</button></div></article>`).join("");
+ const emailCards=F.map(factory=>`<article class="card"><div class="factory-card-head"><strong>${factory} monthly email</strong></div><p class="mu">To: ${escapeHTML(emailRecipients[factory])}<br>CC: ${escapeHTML(emailCc)}</p><textarea class="email-report-text" id="email_${factory}" readonly aria-label="${factory} monthly email report">${escapeHTML(emailReport(factory))}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="go" type="button" data-copy-email="${factory}">Copy report</button><button class="edit" type="button" data-open-email="${factory}">Open email draft</button><button class="edit" type="button" data-print-email="${factory}">Print / Save as PDF</button></div></article>`).join("");
  return `<section class="card"><div class="section-heading"><h2>Comprehensive report · MTD</h2><span class="mu">${escapeHTML(new Date().toLocaleString(undefined,{month:"long",year:"numeric"}))}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(mtd)}</table></div><div class="grid">${chart("MTD return rate","returnRate",month)}${chart("MTD acceptance rate","acceptanceRate",month)}${chart("MTD recovery rate","recoveryRate",month)}</div></section>
  <section class="card"><div class="section-heading"><h2>Comprehensive report · YTD</h2><span class="mu">${year}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(ytd)}</table></div><div class="grid">${chart("YTD return rate","returnRate",year)}${chart("YTD acceptance rate","acceptanceRate",year)}${chart("YTD recovery rate","recoveryRate",year)}</div></section>
  <section><div class="section-heading"><h2>Factory email reports</h2><span class="mu">Last month plus YTD</span></div><div class="grid">${emailCards}</div></section>`;
@@ -741,6 +741,19 @@ function render(){
   const recipients={OTA:"chiedu.iwegbu@dufil.com",PHC:"barry.onwunalu@dufil.com",KADUNA:"manish.joshi@dufil.com"};
   const cc="rohit.kedia@dufil.com,ibukun.onifade@dufil.com";
   window.location.href=`mailto:${encodeURIComponent(recipients[factory])}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+ });
+ document.querySelectorAll("[data-print-email]").forEach(button=>button.onclick=()=>{
+  const factory=button.dataset.printEmail;
+  const report=$("#email_"+factory)?.value||"";
+  const printWindow=window.open("","_blank","noopener,noreferrer");
+  if(!printWindow){$("#msg").textContent="Allow pop-ups to print or save the PDF.";return}
+  const safeReport=escapeHTML(report).replace(/\n/g,"<br>");
+  const recipients={OTA:"chiedu.iwegbu@dufil.com",PHC:"barry.onwunalu@dufil.com",KADUNA:"manish.joshi@dufil.com"};
+  const cc="rohit.kedia@dufil.com,ibukun.onifade@dufil.com";
+  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${factory} Monthly Performance Report</title><style>@page{size:A4;margin:20mm}body{font:14px/1.5 Arial,sans-serif;color:#222}h1{font-size:20px;margin:0 0 18px}.meta{color:#666;font-size:12px;margin-bottom:24px}.report{white-space:normal}footer{margin-top:30px;color:#666;font-size:11px}@media print{button{display:none}}</style></head><body><h1>${factory} Monthly Performance Report</h1><div class="meta">To: ${escapeHTML(recipients[factory])}<br>CC: ${escapeHTML(cc)}</div><div class="report">${safeReport}</div><footer>Generated from Carton Return Tracker</footer></body></html>`);
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
  });
  const receiptFactorySelect=$("#receiptFactory");
  if(receiptFactorySelect)receiptFactorySelect.onchange=()=>{

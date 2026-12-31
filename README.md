@@ -130,6 +130,10 @@ currently waiting to be returned to Seasoning.
 The Comprehensive report also provides factory-specific monthly email drafts
 for manual sending. Each draft uses the previous month's performance plus YTD
 figures and includes the configured manager recipient and shared CCs.
+Each factory email card also provides Print / Save as PDF. The browser print
+dialog can save the formatted report as a PDF for manual attachment in Outlook.
+Mailto links can open recipients, CC, subject, and body, but cannot attach a
+PDF automatically.
 dashboards also list accepted returns awaiting sorting, including pending
 carton totals; OTA omits truck and waybill details. Factory dashboards retain
 the recent returns list.
