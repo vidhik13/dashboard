@@ -127,12 +127,11 @@ performance for OTA, PHC, Kaduna, and the combined all-factories total. Each
 period's table and visual charts stay grouped together, with YTD below MTD.
 On the Seasoning dashboard, each factory card shows that factory's good cartons
 currently waiting to be returned to Seasoning.
-The Comprehensive report provides downloadable MTD and YTD CSV files plus
-print-to-PDF options for all three factories. The reports contain factory
-dispatched, returned, accepted, good, bad, used, return, acceptance, and
-recovery figures.
+The Comprehensive report provides downloadable MTD and YTD CSV files for all
+three factories. The reports contain factory dispatched, returned, accepted,
+good, bad, used, return, acceptance, and recovery figures.
 Each OTA, PHC, and Kaduna dashboard also provides factory-specific MTD and YTD
-CSV download and print-to-PDF buttons.
+CSV download buttons.
 dashboards also list accepted returns awaiting sorting, including pending
 carton totals; OTA omits truck and waybill details. Factory dashboards retain
 the recent returns list.

@@ -606,7 +606,7 @@ function comprehensiveReport(){
  const mtd=reportPeriod(month),ytd=reportPeriod(year);
  return `<section class="card"><div class="section-heading"><h2>Comprehensive report · MTD</h2><span class="mu">${escapeHTML(new Date().toLocaleString(undefined,{month:"long",year:"numeric"}))}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(mtd)}</table></div><div class="grid">${chart("MTD return rate","returnRate",month)}${chart("MTD acceptance rate","acceptanceRate",month)}${chart("MTD recovery rate","recoveryRate",month)}</div></section>
  <section class="card"><div class="section-heading"><h2>Comprehensive report · YTD</h2><span class="mu">${year}</span></div><div class="tw"><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${tableRows(ytd)}</table></div><div class="grid">${chart("YTD return rate","returnRate",year)}${chart("YTD acceptance rate","acceptanceRate",year)}${chart("YTD recovery rate","recoveryRate",year)}</div></section>
- <section class="card"><div class="section-heading"><h2>Download reports</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-report="mtd">Download MTD CSV</button><button class="go" type="button" data-download-report="ytd">Download YTD CSV</button><button class="edit" type="button" data-print-report="mtd">Print / Save MTD PDF</button><button class="edit" type="button" data-print-report="ytd">Print / Save YTD PDF</button></div></section>`;
+ <section class="card"><div class="section-heading"><h2>Download reports</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-report="mtd">Download MTD CSV</button><button class="go" type="button" data-download-report="ytd">Download YTD CSV</button></div></section>`;
 }
 function pendingSortingTable(factory,canComplete=false){
  const pending=D.receipts.filter(receipt=>!isSortedReceipt(receipt)).map(receipt=>({...receipt,returnRecord:D.returns.find(item=>item.id===receipt.rid)})).filter(receipt=>receipt.returnRecord?.f===factory);
@@ -645,7 +645,7 @@ function render(){
    const waitingLabel=isSeasoning
     ?`Good cartons at ${f} waiting to be returned to Seasoning`
     :"Good cartons waiting to return";
-   const reportButtons=`<div class="factory-report-actions" style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-factory-report="${f}" data-period="mtd">Download MTD report</button><button class="go" type="button" data-download-factory-report="${f}" data-period="ytd">Download YTD report</button><button class="edit" type="button" data-print-factory-report="${f}" data-period="mtd">Print / Save MTD PDF</button><button class="edit" type="button" data-print-factory-report="${f}" data-period="ytd">Print / Save YTD PDF</button></div>`;
+   const reportButtons=`<div class="factory-report-actions" style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="go" type="button" data-download-factory-report="${f}" data-period="mtd">Download MTD CSV</button><button class="go" type="button" data-download-factory-report="${f}" data-period="ytd">Download YTD CSV</button></div>`;
    return `<article class="card factory-card ${al?"alert":""}"><div class="factory-card-head"><strong>${f}</strong>${al?'<span class="badge">Ready to return</span>':'<span class="badge ok">OK</span>'}</div>${acceptanceSummary(s,true)}${returnRateSummary(s)}${recoveryAnalysis(f)}<div class="factory-total"><span class="mu">${waitingLabel}</span><strong>${s.pile.toLocaleString()}</strong></div>${reportButtons}${truckEtaSummary(f)}</article>`;
   }).join("");
   h=(isSeasoning?`<section class="dashboard-tools"><label>Factory<select id="dashboardFactory">${F.map(factory=>`<option value="${factory}"${factory===selectedFactory?" selected":""}>${factory}</option>`).join("")}</select></label><label>Alert threshold (good cartons)<input id="thr" type="number" min="0" value="${thr}"></label></section>`:"")+`<div class="section-heading"><h2>${isSeasoning?"Factory overview":user.factory+" dashboard"}</h2></div><div class="grid ${isSeasoning?"factory-grid":""}">${factoryCards}</div>${pendingSortingTable(isSeasoning?selectedFactory:user.factory)}`+(!isSeasoning?`<h2>${user.factory==="OTA"?"Recent carton returns":"Trucks on the way back"}</h2>${rows("returns")}`:"");
@@ -695,20 +695,6 @@ function render(){
   URL.revokeObjectURL(url);
  };
  document.querySelectorAll("[data-download-factory-report]").forEach(button=>button.onclick=()=>downloadFactoryReport(button.dataset.downloadFactoryReport,button.dataset.period));
- document.querySelectorAll("[data-print-factory-report]").forEach(button=>button.onclick=()=>{
-  const factory=button.dataset.printFactoryReport;
-  const period=button.dataset.period;
-  const isYtd=period==="ytd";
-  const reportPeriodValue=isYtd?now().slice(0,4):now().slice(0,7);
-  const row={factory,...periodStatsForReport(factory,reportPeriodValue)};
-  const printWindow=window.open("","_blank","noopener,noreferrer");
-  if(!printWindow){$("#msg").textContent="Allow pop-ups to print or save the report PDF.";return}
-  const label=isYtd?`YTD ${reportPeriodValue}`:`MTD ${reportPeriodValue}`;
-  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${factory} ${label} Report</title><style>@page{size:A4;margin:15mm}body{font:14px Arial,sans-serif;color:#222}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #bbb;padding:8px;text-align:left}th{background:#eee}footer{margin-top:18px;font-size:10px;color:#666}</style></head><body><h1>${factory} ${label} Comprehensive Report</h1><table><tr><th>Metric</th><th>Value</th></tr><tr><td>Dispatched</td><td>${row.sent}</td></tr><tr><td>Returned</td><td>${row.returned}</td></tr><tr><td>Accepted</td><td>${row.accepted}</td></tr><tr><td>Good</td><td>${row.good}</td></tr><tr><td>Bad</td><td>${row.bad}</td></tr><tr><td>Used</td><td>${row.used}</td></tr><tr><td>Return rate</td><td>${row.returnRate===null?"0.0%":percent(row.returnRate)}</td></tr><tr><td>Acceptance rate</td><td>${row.acceptanceRate===null?"0.0%":percent(row.acceptanceRate)}</td></tr><tr><td>Recovery rate</td><td>${row.recoveryRate===null?"0.0%":percent(row.recoveryRate)}</td></tr></table><footer>Generated from Carton Return Tracker</footer></body></html>`);
-  printWindow.document.close();
-  printWindow.focus();
-  printWindow.print();
- });
  const downloadReport=period=>{
   const isYtd=period==="ytd";
   const reportPeriodValue=isYtd?now().slice(0,4):now().slice(0,7);
@@ -729,20 +715,6 @@ function render(){
   URL.revokeObjectURL(url);
  };
  document.querySelectorAll("[data-download-report]").forEach(button=>button.onclick=()=>downloadReport(button.dataset.downloadReport));
- document.querySelectorAll("[data-print-report]").forEach(button=>button.onclick=()=>{
-  const period=button.dataset.printReport;
-  const isYtd=period==="ytd";
-  const reportPeriodValue=isYtd?now().slice(0,4):now().slice(0,7);
-  const rows=F.map(factory=>({factory,...periodStatsForReport(factory,reportPeriodValue)}));
-  const reportLabel=isYtd?`YTD ${reportPeriodValue}`:`MTD ${reportPeriodValue}`;
-  const rowsHtml=rows.map(row=>`<tr><td>${row.factory}</td><td>${row.sent}</td><td>${row.returned}</td><td>${row.accepted}</td><td>${row.good}</td><td>${row.bad}</td><td>${row.used}</td><td>${row.returnRate===null?"0.0%":percent(row.returnRate)}</td><td>${row.acceptanceRate===null?"0.0%":percent(row.acceptanceRate)}</td><td>${row.recoveryRate===null?"0.0%":percent(row.recoveryRate)}</td></tr>`).join("");
-  const printWindow=window.open("","_blank","noopener,noreferrer");
-  if(!printWindow){$("#msg").textContent="Allow pop-ups to print or save the report PDF.";return}
-  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${reportLabel} Factory Report</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px Arial,sans-serif;color:#222}h1{font-size:18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px;text-align:left}th{background:#eee}footer{margin-top:18px;font-size:10px;color:#666}</style></head><body><h1>${reportLabel} Comprehensive Factory Report</h1><table><tr><th>Factory</th><th>Dispatched</th><th>Returned</th><th>Accepted</th><th>Good</th><th>Bad</th><th>Used</th><th>Return rate</th><th>Acceptance rate</th><th>Recovery rate</th></tr>${rowsHtml}</table><footer>Generated from Carton Return Tracker</footer></body></html>`);
-  printWindow.document.close();
-  printWindow.focus();
-  printWindow.print();
- });
  const receiptFactorySelect=$("#receiptFactory");
  if(receiptFactorySelect)receiptFactorySelect.onchange=()=>{
   selectedFactory=receiptFactorySelect.value;
