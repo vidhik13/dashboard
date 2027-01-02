@@ -583,37 +583,57 @@ function periodStatsForReport(factory,period){
   acceptanceRate:sent?accepted/sent*100:null,
   recoveryRate:used?good/used*100:null};
 }
-function excelXmlValue(value){
+function xlsxXml(value){
  return escapeHTML(String(value??""));
 }
-function excelXmlSheet(name,rows){
- const body=rows.map(row=>`<Row>${row.map(value=>`<Cell><Data ss:Type="${typeof value==="number"?"Number":"String"}">${excelXmlValue(value)}</Data></Cell>`).join("")}</Row>`).join("");
- return `<Worksheet ss:Name="${excelXmlValue(name)}"><Table>${body}</Table></Worksheet>`;
+function crc32(bytes){
+ let crc=0xffffffff;
+ for(const byte of bytes){
+  crc^=byte;
+  for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+ }
+ return (crc^0xffffffff)>>>0;
+}
+function makeZip(entries){
+ const encoder=new TextEncoder(),local=[],central=[],offsets=[];
+ let offset=0;
+ const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+ for(const [name,text] of entries){
+  const nameBytes=encoder.encode(name),data=encoder.encode(text),crc=crc32(data);
+  offsets.push(offset);
+  local.push(...u32(0x04034b50),...u16(20),...u16(0),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(nameBytes.length),...u16(0),...nameBytes,...data);
+  offset+=30+nameBytes.length+data.length;
+  central.push(...u32(0x02014b50),...u16(20),...u16(20),...u16(0),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(nameBytes.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offsets[offsets.length-1]),...nameBytes);
+ }
+ const centralSize=central.length;
+ local.push(...central,...u32(0x06054b50),...u16(0),...u16(0),...u16(entries.length),...u16(entries.length),...u32(centralSize),...u32(offset),...u16(0));
+ return new Uint8Array(local);
+}
+function xlsxCell(value,col,row,style=0){
+ const ref=`${col}${row}`;
+ if(typeof value==="number")return `<c r="${ref}" s="${style}" t="n"><v>${value}</v></c>`;
+ return `<c r="${ref}" s="${style}" t="inlineStr"><is><t>${xlsxXml(value)}</t></is></c>`;
+}
+function xlsxSheet(rows,addDrawing=false){
+ const body=rows.map((row,i)=>`<row r="${i+1}">${row.map((value,j)=>xlsxCell(value,String.fromCharCode(65+j),i+1,j>=7&&j<=9&&i>1&&i<6?1:0)).join("")}</row>`).join("");
+ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${body}</sheetData>${addDrawing?'<drawing r:id="rId1"/>':""}</worksheet>`;
+}
+function chartXml(title,catsFormula,valuesFormula,catCount,factoriesList,chartValues){
+ const catsCache=`<strCache><ptCount val="${factoriesList.length}"/>${factoriesList.map((name,i)=>`<pt idx="${i}"><v>${xlsxXml(name)}</v></pt>`).join("")}</strCache>`;
+ const valsCache=`<numCache><formatCode>0.0%</formatCode><ptCount val="${chartValues.length}"/>${chartValues.map((value,i)=>`<pt idx="${i}"><v>${value}</v></pt>`).join("")}</numCache>`;
+ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr/><a:t>${xlsxXml(title)}</a:t></a:r></a:p></c:rich></c:tx><c:layout/><c:overlay val="0"/></c:title><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${xlsxXml(title)}</c:v></c:tx><c:cat><c:strRef><c:f>${catsFormula}</c:f>${catsCache}</c:strRef></c:cat><c:val><c:numRef><c:f>${valuesFormula}</c:f>${valsCache}</c:numRef></c:val></c:ser><c:dLbls><c:showVal val="1"/></c:dLbls><c:axId val="123456"/><c:axId val="654321"/></c:barChart><c:catAx><c:axId val="123456"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="654321"/><c:crosses val="autoZero"/><c:auto val="1"/></c:catAx><c:valAx><c:axId val="654321"/><c:scaling><c:orientation val="minMax"/><c:max val="1"/><c:min val="0"/></c:scaling><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="0%" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="123456"/><c:crosses val="autoZero"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:layout/><c:overlay val="0"/></c:legend></c:chart></c:chartSpace>`;
 }
 function downloadExcelReport(period,factory=null){
- const isYtd=period==="ytd";
- const periodValue=isYtd?now().slice(0,4):now().slice(0,7);
+ const isYtd=period==="ytd",periodValue=isYtd?now().slice(0,4):now().slice(0,7);
  const factories=factory?[factory]:F;
- const inPeriod=record=>String(record.dt||record.date||record.acceptedAt||record.dt||"").slice(0,periodValue.length)===periodValue;
+ const inPeriod=record=>String(record.dt||record.date||record.acceptedAt||"").slice(0,periodValue.length)===periodValue;
  const summaryRows=[
   ["PERFORMANCE SUMMARY",isYtd?"YTD":"MTD"],
   ["Factory","Dispatched","Returned","Accepted","Good","Bad","Used","Return rate","Acceptance rate","Recovery rate"],
   ...factories.map(factoryName=>{
    const row={factory:factoryName,...periodStatsForReport(factoryName,periodValue)};
    return [row.factory,row.sent,row.returned,row.accepted,row.good,row.bad,row.used,
-    row.returnRate===null?"0.0%":row.returnRate.toFixed(1)+"%",
-    row.acceptanceRate===null?"0.0%":row.acceptanceRate.toFixed(1)+"%",
-    row.recoveryRate===null?"0.0%":row.recoveryRate.toFixed(1)+"%"];
-  }),
-  [],
-  ["CHARTS"],
-  ["Factory","Return rate","Visual","Acceptance rate","Visual","Recovery rate","Visual"],
-  ...factories.map(factoryName=>{
-   const row=periodStatsForReport(factoryName,periodValue);
-   const bar=value=>`|${"█".repeat(Math.round(Math.max(0,Math.min(100,value))/5))}${" ".repeat(20-Math.round(Math.max(0,Math.min(100,value))/5))}|`;
-   return [factoryName,row.returnRate===null?"0.0%":row.returnRate.toFixed(1)+"%",bar(row.returnRate||0),
-    row.acceptanceRate===null?"0.0%":row.acceptanceRate.toFixed(1)+"%",bar(row.acceptanceRate||0),
-    row.recoveryRate===null?"0.0%":row.recoveryRate.toFixed(1)+"%",bar(row.recoveryRate||0)];
+    row.returnRate===null?0:row.returnRate/100,row.acceptanceRate===null?0:row.acceptanceRate/100,row.recoveryRate===null?0:row.recoveryRate/100];
   })
  ];
  const dispatchRows=[["Date","Factory","Cartons sent"],...D.dispatch.filter(record=>factories.includes(record.f)&&inPeriod(record)).sort((a,b)=>String(a.dt).localeCompare(String(b.dt))).map(record=>[record.dt,record.f,record.qty])];
@@ -626,21 +646,30 @@ function downloadExcelReport(period,factory=null){
   const returnRecord=D.returns.find(item=>item.id===record.rid)||{};
   return [record.acceptedAt||"",record.dt||"",returnRecord.f||"",returnRecord.truck||"",returnRecord.wb||"",record.acc||0,record.rej||0];
  })];
- const sheets=[
-  excelXmlSheet("Summary",summaryRows),
-  excelXmlSheet("Dispatch entries",dispatchRows),
-  excelXmlSheet("Return entries",returnRows),
-  excelXmlSheet("Shift entries",shiftRows),
-  excelXmlSheet("Receipt entries",receiptRows)
+ const summaryXml=xlsxSheet(summaryRows,true);
+ const entries=[["Dispatch entries",dispatchRows],["Return entries",returnRows],["Shift entries",shiftRows],["Receipt entries",receiptRows]];
+ const chartValues=summaryRows.slice(2).map(row=>row.slice(7,10));
+ const chartSheets=entries.map(([name,rows])=>[name,xlsxSheet(rows)]);
+ const drawingXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>7</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>21</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Return Rate Chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor><xdr:twoCellAnchor><xdr:from><xdr:col>10</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>7</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>19</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>21</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame><xdr:nvGraphicFramePr><xdr:cNvPr id="3" name="Acceptance Rate Chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId2"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor><xdr:twoCellAnchor><xdr:from><xdr:col>20</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>7</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>29</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>21</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame><xdr:nvGraphicFramePr><xdr:cNvPr id="4" name="Recovery Rate Chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId3"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`;
+ const chartNames=["Return rate","Acceptance rate","Recovery rate"];
+ const chartFiles=chartNames.map((name,index)=>[`xl/charts/chart${index+1}.xml`,chartXml(name,`Summary!$A$3:$A$${factories.length+2}`,`Summary!$${String.fromCharCode(72+index)}$3:$${String.fromCharCode(72+index)}$${factories.length+2}`,factories.length,factories,summaryRows.slice(2).map(row=>row[7+index]))]);
+ const entriesXml=chartSheets.map(([name,xml],i)=>[`xl/worksheets/sheet${i+2}.xml`,xml]);
+ const zipEntries=[
+  ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>${entriesXml.map(([name])=>`<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}${chartFiles.map(([name])=>`<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join("")}</Types>`],
+  ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ["xl/workbook.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/>${entries.map(([name],i)=>`<sheet name="${xlsxXml(name)}" sheetId="${i+2}" r:id="rId${i+3}"/>`).join("")}</sheets></workbook>`],
+  ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${entries.map(([name],i)=>`<Relationship Id="rId${i+3}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+2}.xml"/>`).join("")}</Relationships>`],
+  ["xl/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`],
+  ["xl/worksheets/sheet1.xml",summaryXml],
+  ["xl/worksheets/_rels/sheet1.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`],
+  ["xl/drawings/drawing1.xml",drawingXml],
+  ["xl/drawings/_rels/drawing1.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${chartFiles.map(([name],i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${i+1}.xml"/>`).join("")}</Relationships>`],
+  ...chartFiles,
+  ...entriesXml
  ];
- const xml=`<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheets.join("")}</Workbook>`;
- const blob=new Blob([xml],{type:"application/vnd.ms-excel;charset=utf-8"});
- const url=URL.createObjectURL(blob);
- const link=document.createElement("a");
- link.href=url;
- link.download=`${factory||"All_factories"}_${isYtd?"YTD":"MTD"}_report_${periodValue}.xls`;
- link.click();
- URL.revokeObjectURL(url);
+ const blob=new Blob([makeZip(zipEntries)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download=`${factory||"All_factories"}_${isYtd?"YTD":"MTD"}_report_${periodValue}.xlsx`;link.click();URL.revokeObjectURL(url);
 }
 function comprehensiveReport(){
  const month=now().slice(0,7),year=month.slice(0,4);

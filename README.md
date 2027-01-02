@@ -129,9 +129,10 @@ On the Seasoning dashboard, each factory card shows that factory's good cartons
 currently waiting to be returned to Seasoning.
 The Comprehensive report provides downloadable MTD and YTD Excel reports for
 all three factories. The first worksheet contains the performance summary and
-chart data; separate date-wise worksheets contain dispatch, return, shift, and
-sorting receipt entries. Each OTA, PHC, and Kaduna dashboard also provides
-factory-specific MTD and YTD Excel downloads.
+native Excel charts for return, acceptance, and recovery rates; separate
+date-wise worksheets contain dispatch, return, shift, and sorting receipt
+entries. Each OTA, PHC, and Kaduna dashboard also provides factory-specific
+MTD and YTD Excel downloads.
 dashboards also list accepted returns awaiting sorting, including pending
 carton totals; OTA omits truck and waybill details. Factory dashboards retain
 the recent returns list.
